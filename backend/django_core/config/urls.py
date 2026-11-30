@@ -14,9 +14,20 @@ Including another URLconf
     1. Import the include() function: from django.urls import include, path
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
-from django.contrib import admin
-from django.urls import path
 
+# Import Django's path function
+from django.urls import path, include
+
+# Import Django Admin
+from django.contrib import admin
+
+
+# Define the main URL patterns for the project
 urlpatterns = [
-    path('admin/', admin.site.urls),
+    # Django Admin dashboard
+    path("admin/", admin.site.urls),
+
+    # Connect Accounts application APIs
+    path("api/accounts/", include("accounts.urls")),
 ]
+

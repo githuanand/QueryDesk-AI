@@ -18,37 +18,40 @@ class UserProfile(models.Model):
     # OneToOneField ensures one profile per user
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,  # Delete profile if its user is deleted
-        related_name="profile"     # Access profile using user.profile
+        on_delete=models.CASCADE,
+        related_name="profile"
     )
 
     # Store the employee's role in the organization
-    # Only the roles defined above can be selected
     role = models.CharField(
         max_length=20,
         choices=Role.choices
     )
 
     # Store the employee's contact number
-    # blank=True makes this field optional
     phone = models.CharField(
         max_length=15,
         blank=True
     )
 
-    # Store the department in which the employee works
-    # Example: Customer Support, Technical Support
+    # Store the employee's department
     department = models.CharField(
         max_length=100,
         blank=True
     )
 
-    # Automatically store the profile creation date and time
+    # Require employees to change their temporary password
+    # after their first login
+    must_change_password = models.BooleanField(
+        default=True
+    )
+
+    # Automatically store profile creation date and time
     created_at = models.DateTimeField(auto_now_add=True)
 
-    # Automatically update the date and time whenever the profile changes
+    # Automatically update profile modification date and time
     updated_at = models.DateTimeField(auto_now=True)
 
-    # Display the employee's username and role in Django Admin
+    # Display username and role in Django Admin
     def __str__(self):
         return f"{self.user.username} - {self.role}"
