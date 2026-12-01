@@ -15,22 +15,53 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 
-# Import Django's path function
+from django.contrib import admin
+from django.db import connection, DatabaseError
+from django.http import JsonResponse
 from django.urls import path, include
 
-# Import Django Admin
-from django.contrib import admin
+
+def home(request):
+    return JsonResponse({
+        "service": "QueryDesk AI Backend",
+        "status": "running",
+        "message": "Welcome to QueryDesk AI API.",
+        "version": "1.0.0",
+        "documentation": {
+            "django_admin": "/admin/",
+            "accounts_api": "/api/accounts/",
+            "tickets_api": "/api/tickets/",
+            "health_check": "/health/",
+            "ai_service": "https://querydesk-ai-service.onrender.com/docs"
+        }
+    })
 
 
-# Define the main URL patterns for the project
+def health_check(request):
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+
+        return JsonResponse({
+            "status": "healthy",
+            "database": "connected",
+            "service": "QueryDesk AI Backend"
+        })
+
+    except DatabaseError:
+        return JsonResponse({
+            "status": "unhealthy",
+            "database": "disconnected",
+            "service": "QueryDesk AI Backend"
+        }, status=503)
+
 
 urlpatterns = [
-    # Django Admin dashboard
+    path("", home, name="home"),
+    path("health/", health_check, name="health-check"),
+
     path("admin/", admin.site.urls),
 
-    # Accounts APIs
     path("api/accounts/", include("accounts.urls")),
-
-    # Tickets APIs
     path("api/tickets/", include("tickets.urls")),
 ]
