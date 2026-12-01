@@ -1,34 +1,55 @@
 
-# Import Django's built-in User model
-from django.contrib.auth.models import User
+# ============================================================
+# IMPORTS
+# ============================================================
 
-# Import Django database transaction support
+# Get the configured Django User model.
+from django.contrib.auth import get_user_model
+
+# Database transaction support.
 from django.db import transaction
 
-# Import Django password validation
+# Django password validation.
 from django.contrib.auth.password_validation import validate_password
 
-# Import Django REST Framework serializer tools
+# Django REST Framework serializers.
 from rest_framework import serializers
 
-# Import secure random password generation tools
+# Secure random password generation.
 import secrets
 import string
 
-# Import our custom employee profile model
+# Employee profile model.
 from .models import UserProfile
 
 
-# Generate a secure temporary password
-def generate_temporary_password():
+# Get the configured User model.
+User = get_user_model()
 
-    # Define allowed password character categories
+
+# ============================================================
+# 1. SECURE TEMPORARY PASSWORD GENERATOR
+# ============================================================
+
+def generate_temporary_password():
+    """
+    Generates a secure temporary password.
+
+    Requirements:
+    - At least one uppercase character.
+    - At least one lowercase character.
+    - At least one digit.
+    - At least one special character.
+    - Total length: 16 characters.
+    """
+
+    # Define character categories.
     uppercase = string.ascii_uppercase
     lowercase = string.ascii_lowercase
     digits = string.digits
     symbols = "!@#$%&*"
 
-    # Guarantee at least one character from each category
+    # Guarantee one character from every category.
     password_characters = [
         secrets.choice(uppercase),
         secrets.choice(lowercase),
@@ -36,37 +57,50 @@ def generate_temporary_password():
         secrets.choice(symbols),
     ]
 
-    # Combine all allowed characters
+    # Combine all allowed characters.
     all_characters = uppercase + lowercase + digits + symbols
 
-    # Add 12 additional secure random characters
+    # Add 12 additional secure random characters.
     password_characters.extend(
-        secrets.choice(all_characters) for _ in range(12)
+        secrets.choice(all_characters)
+        for _ in range(12)
     )
 
-    # Securely shuffle the generated characters
+    # Securely shuffle the characters.
     secrets.SystemRandom().shuffle(password_characters)
 
-    # Return the temporary password
+    # Return the generated password.
     return "".join(password_characters)
 
 
-# Serializer for creating employee accounts
-class EmployeeCreateSerializer(serializers.ModelSerializer):
+# ============================================================
+# 2. EMPLOYEE CREATION SERIALIZER
+# ============================================================
 
-    # Accept employee contact number
+class EmployeeCreateSerializer(serializers.ModelSerializer):
+    """
+    Creates an employee account and associated UserProfile.
+
+    Admin can create:
+    - Support Agent
+    - IT Team
+
+    A temporary password is generated automatically.
+    """
+
+    # Employee contact number.
     phone = serializers.CharField(
         required=False,
         allow_blank=True
     )
 
-    # Accept employee department
+    # Employee department.
     department = serializers.CharField(
         required=False,
         allow_blank=True
     )
 
-    # Accept only valid employee roles
+    # Employee role.
     role = serializers.ChoiceField(
         choices=UserProfile.Role.choices,
         write_only=True,
@@ -74,11 +108,8 @@ class EmployeeCreateSerializer(serializers.ModelSerializer):
     )
 
     class Meta:
-
-        # Connect serializer to Django User model
         model = User
 
-        # Define accepted employee information
         fields = [
             "username",
             "email",
@@ -89,25 +120,30 @@ class EmployeeCreateSerializer(serializers.ModelSerializer):
             "role",
         ]
 
-    # Create employee account and associated profile
     @transaction.atomic
     def create(self, validated_data):
+        """
+        Creates Django User and UserProfile together.
 
-        # Extract employee profile information
+        If profile creation fails, the database transaction
+        rolls back the employee creation as well.
+        """
+
+        # Extract profile-specific information.
         phone = validated_data.pop("phone", "")
         department = validated_data.pop("department", "")
         role = validated_data.pop("role")
 
-        # Generate a secure temporary password
+        # Generate temporary password.
         temporary_password = generate_temporary_password()
 
-        # Create Django user with securely hashed password
+        # Create employee using Django's password hashing.
         user = User.objects.create_user(
             password=temporary_password,
             **validated_data
         )
 
-        # Create employee profile
+        # Create associated employee profile.
         UserProfile.objects.create(
             user=user,
             role=role,
@@ -116,53 +152,64 @@ class EmployeeCreateSerializer(serializers.ModelSerializer):
             must_change_password=True
         )
 
-        # Keep temporary password available for the creation response
-        # This value is not stored as a database field
+        # Keep temporary password available for the API response.
+        # This is not a database field.
         user._temporary_password = temporary_password
 
         return user
 
 
-# Serializer for changing an employee's password
-class EmployeePasswordChangeSerializer(serializers.Serializer):
+# ============================================================
+# 3. EMPLOYEE PASSWORD CHANGE SERIALIZER
+# ============================================================
 
-    # Accept current temporary password
+class EmployeePasswordChangeSerializer(serializers.Serializer):
+    """
+    Validates an employee's old and new passwords.
+
+    Passwords are never stored as plaintext.
+    """
+
+    # Current password.
     old_password = serializers.CharField(
         write_only=True,
-        required=True
+        required=True,
+        trim_whitespace=False
     )
 
-    # Accept new permanent password
+    # New permanent password.
     new_password = serializers.CharField(
         write_only=True,
         required=True,
-        min_length=8
+        min_length=8,
+        trim_whitespace=False
     )
 
-    # Validate new password using Django password validators
     def validate_new_password(self, value):
+        """
+        Applies Django's configured password validators.
+        """
 
-        # Get the authenticated employee
         user = self.context["request"].user
 
-        # Apply configured Django password validation
         validate_password(value, user)
 
         return value
 
-    # Validate current password and prevent password reuse
     def validate(self, attrs):
+        """
+        Verifies current password and prevents password reuse.
+        """
 
-        # Get the authenticated employee
         user = self.context["request"].user
 
-        # Verify the current password
+        # Verify the current password.
         if not user.check_password(attrs["old_password"]):
             raise serializers.ValidationError({
                 "old_password": "Current password is incorrect."
             })
 
-        # Prevent reusing the current password
+        # Prevent reusing the existing password.
         if attrs["old_password"] == attrs["new_password"]:
             raise serializers.ValidationError({
                 "new_password": "New password must be different."

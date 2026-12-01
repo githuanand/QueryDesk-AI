@@ -1,28 +1,44 @@
 
-# Import Django REST Framework permission tools
+# ============================================================
+# IMPORTS
+# ============================================================
+
 from rest_framework.permissions import BasePermission
 
 
-# Allow access only when employee has changed the temporary password
-class HasChangedPassword(BasePermission):
+# ============================================================
+# EMPLOYEE PASSWORD CHANGE PERMISSION
+# ============================================================
 
-    # Check whether the authenticated employee must change password
+class HasChangedPassword(BasePermission):
+    """
+    Allows API access only when:
+
+    1. The user is authenticated.
+    2. The user is a Django superuser OR
+       the employee has an associated profile.
+    3. The employee has changed their temporary password.
+
+    Admin does not require an employee password change.
+    """
+
     def has_permission(self, request, view):
 
-        # Get the currently authenticated user
+        # Get the currently authenticated user.
         user = request.user
 
-        # Allow access only to authenticated users
+        # Reject unauthenticated users.
         if not user or not user.is_authenticated:
             return False
 
-        # System Admin does not require employee password change
+        # Admin can access protected APIs.
         if user.is_superuser:
             return True
 
-        # Check whether employee profile exists
+        # Reject employees without a profile.
         if not hasattr(user, "profile"):
             return False
 
-        # Allow access only if password change is complete
+        # Reject employees who must still change
+        # their temporary password.
         return not user.profile.must_change_password

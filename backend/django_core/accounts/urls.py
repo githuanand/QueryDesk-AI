@@ -1,46 +1,59 @@
 
-# Import Django URL routing
 from django.urls import path
 
-# Import employee API views
-from .views import (
-    EmployeeCreateAPIView,
-    EmployeeLoginAPIView,
-    EmployeePasswordChangeAPIView,
-)
-
-# Import JWT token refresh view
 from rest_framework_simplejwt.views import TokenRefreshView
 
+from .views import (
+    EmployeeCreateAPIView,
+    EmployeeListAPIView,
+    EmployeeStatusUpdateAPIView,
+    EmployeeLoginAPIView,
+    EmployeePasswordChangeAPIView,
+    EmployeePasswordResetAPIView,
+)
 
-# Define Accounts application URL patterns
 urlpatterns = [
+    # Admin: Employee management
+    path(
+        "employees/",
+        EmployeeListAPIView.as_view(),
+        name="employee-list",
+    ),
 
-    # System Admin creates employee accounts
     path(
         "employees/create/",
         EmployeeCreateAPIView.as_view(),
-        name="employee-create"
+        name="employee-create",
     ),
 
-    # Employee login and JWT token generation
+    path(
+        "employees/<int:pk>/status/",
+        EmployeeStatusUpdateAPIView.as_view(),
+        name="employee-status-update",
+    ),
+
+    path(
+        "employees/<int:pk>/reset-password/",
+        EmployeePasswordResetAPIView.as_view(),
+        name="employee-password-reset",
+    ),
+
+    # Employee authentication
     path(
         "login/",
         EmployeeLoginAPIView.as_view(),
-        name="employee-login"
+        name="employee-login",
     ),
 
-    # Employee changes temporary password
     path(
         "change-password/",
         EmployeePasswordChangeAPIView.as_view(),
-        name="employee-change-password"
+        name="employee-change-password",
     ),
 
-    # Refresh an existing JWT access token
     path(
         "token/refresh/",
         TokenRefreshView.as_view(),
-        name="token-refresh"
+        name="token-refresh",
     ),
 ]

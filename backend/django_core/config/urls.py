@@ -23,11 +23,14 @@ from django.contrib import admin
 
 
 # Define the main URL patterns for the project
+
 urlpatterns = [
     # Django Admin dashboard
     path("admin/", admin.site.urls),
 
-    # Connect Accounts application APIs
+    # Accounts APIs
     path("api/accounts/", include("accounts.urls")),
-]
 
+    # Tickets APIs
+    path("api/tickets/", include("tickets.urls")),
+]
